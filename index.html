@@ -86,6 +86,8 @@ input,select,textarea{font:inherit;color:var(--ink)}
 .todo.done .box svg{opacity:1;transform:scale(1)}
 .todo.done .t{color:var(--ink-60);text-decoration:line-through;text-decoration-thickness:2px}
 .todo .del{flex:none;width:32px;height:32px;color:var(--ink-30);font-size:20px;line-height:32px;text-align:center}
+.sub-h{display:flex;justify-content:space-between;align-items:center;margin:var(--s3) 0 var(--s1);font-size:14px;font-weight:800;color:var(--ink-60);letter-spacing:.08em}
+.sub-h:first-child{margin-top:0}
 .empty{padding:var(--s3);text-align:center;color:var(--ink-60);font-size:14px;border:2px dashed var(--ink-12);border-radius:var(--r)}
 
 .xp-pop{position:fixed;pointer-events:none;font-weight:800;font-size:20px;color:var(--ink);z-index:60;animation:pop 0.9s ease-out forwards}
@@ -614,13 +616,21 @@ function renderToday(){
   // やること
   $('#todo-count').textContent = `${doneN} / ${items.length}`;
   const ck = '<svg viewBox="0 0 16 16" fill="none" stroke="#FBF7F0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>';
-  $('#todo-list').innerHTML = items.length ? items.map(i => `
+  const row = i => `
     <div class="todo ${i.done?'done':''}" data-id="${i.id}" role="button" tabindex="0">
       <div class="box">${ck}</div>
-      <div class="t">${esc(i.title)}<div class="tag">${i.daily?'毎日':'今日だけ'}${i.time?`・${i.time} にアラーム`:''}</div></div>
+      <div class="t">${esc(i.title)}${i.time?`<div class="tag">${i.time} にアラーム</div>`:''}</div>
       <div class="xp">+10</div>
       ${i.daily?'':`<button class="del" data-del="${i.id}" aria-label="消す">×</button>`}
-    </div>`).join('') : '<div class="empty">やることがまだありません。下のボタンから足してください。</div>';
+    </div>`;
+  const group = (label, list, emptyMsg) => {
+    const n = list.filter(i=>i.done).length;
+    return `<div class="sub-h"><span>${label}</span><span>${list.length ? `${n} / ${list.length}` : ''}</span></div>`
+      + (list.length ? list.map(row).join('') : `<div class="empty">${emptyMsg}</div>`);
+  };
+  $('#todo-list').innerHTML =
+    group('ルーティン', items.filter(i=>i.daily), '「スタンプ・設定」の「毎日やること」で足せます')
+    + group('イレギュラー', items.filter(i=>!i.daily), '今日だけの用事は、下の「＋ やることを足す」から');
   // 1週間
   const days = [];
   for (let i=6;i>=0;i--){ const d = addDays(now,-i); days.push(d); }
