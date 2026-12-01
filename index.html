@@ -173,6 +173,8 @@ input,select,textarea{font:inherit;color:var(--ink)}
 .list-edit .item{display:flex;align-items:center;gap:var(--s1);padding:var(--s1) 0;border-bottom:1px solid var(--ink-6)}
 .list-edit .item span{flex:1;font-weight:700;font-size:15px}
 .list-edit .item button{width:32px;height:32px;color:var(--ink-30);font-size:20px}
+.list-edit .item button.mv{width:32px;font-size:16px;color:var(--ink);border:1px solid var(--ink-6);border-radius:8px}
+.list-edit .item button.mv:disabled{opacity:.25}
 .time{width:104px;height:40px;border-radius:12px;border:1px solid var(--ink-30);padding:0 var(--s1);background:var(--ground);font-weight:700;flex:none}
 .stack{display:flex;flex-direction:column;gap:var(--s1);margin-top:var(--s2)}
 .stack input{height:48px;border-radius:12px;border:1px solid var(--ink-30);padding:0 var(--s2);background:var(--ground)}
@@ -274,6 +276,31 @@ main:not(.hidden) > :nth-child(n+5){animation-delay:.16s}
 .log .l b{flex:none;width:112px;font-weight:800}
 .log .l span{color:var(--ink-80);font-weight:600}
 .log .m{font-size:12px;color:var(--ink-60);margin-top:var(--s1)}
+.cal-h{display:flex;align-items:center;justify-content:space-between}
+.cal-h b{font-size:16px;font-weight:800}
+.cal-h button{width:40px;height:40px;font-size:24px;border-radius:20px}
+.cal-h button:disabled{opacity:.25}
+.cal-wd,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal-wd{margin-top:var(--s1);font-size:11px;font-weight:800;color:var(--ink-60)}
+.cal-grid{margin-top:4px}
+.cal-grid button,.cal-grid span{height:40px;border-radius:20px;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;color:var(--ink-30)}
+.cal-grid button{color:var(--ink);background:var(--ink-12);font-weight:800}
+.cal-grid button.on{background:var(--ink);color:var(--ground)}
+.cal-grid .today{box-shadow:inset 0 0 0 2px var(--ink)}
+.ex-sel{width:100%;height:48px;border-radius:12px;border:1px solid var(--ink-12);background:#fff;padding:0 var(--s2);font-weight:800}
+.ex-row{display:grid;grid-template-columns:88px 1fr auto;gap:var(--s1);font-size:13px;padding:var(--s1) 0;border-bottom:1px solid var(--ink-6);align-items:baseline}
+.ex-row b{font-weight:800}
+.ex-row span{color:var(--ink-80);font-weight:600}
+.ex-row em{font-style:normal;font-weight:800;text-align:right}
+.ex-row.h{font-size:11px;color:var(--ink-60);font-weight:800}
+.ex-best{display:flex;gap:var(--s2);margin-top:var(--s2)}
+.ex-best div{flex:1;background:var(--ink-6);border-radius:12px;padding:var(--s1) var(--s2)}
+.ex-best small{display:block;font-size:11px;color:var(--ink-60);font-weight:800}
+.ex-best b{font-size:20px;font-weight:800}
+#free-hits{display:flex;flex-direction:column;gap:4px;margin-top:var(--s1)}
+#free-hits button{display:flex;justify-content:space-between;gap:var(--s1);text-align:left;padding:var(--s1) var(--s2);border-radius:12px;background:var(--ink-6);font-size:14px;font-weight:700}
+#free-hits button span{flex:none;font-weight:800}
+#free-hits .muted{font-size:12px}
 .plan-item{display:flex;align-items:center;gap:var(--s1);padding:var(--s2) 0;border-bottom:1px solid var(--ink-6)}
 .plan-item div{flex:1}
 .plan-item b{display:block;font-weight:800}
@@ -495,8 +522,20 @@ main:not(.hidden) > :nth-child(n+5){animation-delay:.16s}
   <p class="note">回数を入れたセットだけが記録に残ります。重さは前回の数字が先に入っています。</p>
 
   <div class="sec"><h2>履歴</h2><span class="meta" id="gym-count"></span></div>
-  <div id="gym-logs"></div>
-  <button class="ghost" id="gym-more" style="width:100%;margin-top:var(--s2)">もっと見る</button>
+  <div class="card cal">
+    <div class="cal-h"><button id="cal-prev" aria-label="前の月">‹</button><b id="cal-title"></b><button id="cal-next" aria-label="次の月">›</button></div>
+    <div class="cal-wd"><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span><span>日</span></div>
+    <div class="cal-grid" id="cal-grid"></div>
+  </div>
+  <div id="gym-logs" style="margin-top:var(--s2)"></div>
+
+  <div class="sec"><h2>種目ごとの推移</h2></div>
+  <div class="card">
+    <select id="ex-sel" class="ex-sel" aria-label="種目を選ぶ"></select>
+    <div class="seg ex-seg" id="ex-seg" style="margin-top:var(--s2)"><button data-m="max" class="on">最高重量</button><button data-m="reps">合計回数</button><button data-m="vol">総重量</button></div>
+    <svg class="chart" id="chart-ex" viewBox="0 0 340 180" style="margin-top:var(--s2)"></svg>
+    <div id="ex-table"></div>
+  </div>
 
   <button class="fab cta" id="gym-commit">確定して履歴に残す</button>
 </main>
@@ -527,7 +566,8 @@ main:not(.hidden) > :nth-child(n+5){animation-delay:.16s}
   <div class="chips" id="food-cats"></div>
   <div id="food-list"></div>
   <div style="margin-top:var(--s3);font-weight:800">一覧にないとき</div>
-  <div class="inline"><input id="free-name" placeholder="料理名"><input id="free-kcal" class="num" type="number" inputmode="numeric" placeholder="kcal"></div>
+  <div class="inline"><input id="free-name" placeholder="料理名（入れると候補が出ます）"><input id="free-kcal" class="num" type="number" inputmode="numeric" placeholder="kcal"></div>
+  <div id="free-hits"></div>
   <label style="display:flex;align-items:center;gap:var(--s1);margin-top:var(--s2);font-weight:700;font-size:14px"><input type="checkbox" id="free-my" style="width:24px;height:24px"> マイメニューにも登録する</label>
   <button class="cta block" id="free-save" style="margin-top:var(--s2)">記録する</button>
   <p class="note">一覧のカロリーは一般的な1人前の目安です。☆を押すと「お気に入り」に入ります。</p>
@@ -596,7 +636,63 @@ const FOODS = [
   ['飲み物','牛乳 コップ1杯（200ml）',130],['飲み物','オレンジジュース（200ml）',90],
   ['飲み物','缶コーヒー（加糖）',70],['飲み物','缶ビール（350ml）',140],['飲み物','ビール 中ジョッキ',200],
   ['飲み物','日本酒 1合',190],['飲み物','ワイン グラス1杯',90],['飲み物','炭酸ジュース（500ml）',220],
+  // ここから追加分
+  ['主食','玄米ご飯 茶碗1杯（150g）',228],['主食','もち 1個',112],['主食','クロワッサン 1個',180],
+  ['主食','メロンパン 1個',380],['主食','カレーパン 1個',320],['主食','あんパン 1個',280],
+  ['主食','たぬきうどん',420],['主食','きつねうどん',430],['主食','天ぷらうどん',500],['主食','カレーうどん',550],
+  ['主食','天ぷらそば',480],['主食','月見そば',380],['主食','ラーメン（みそ）',550],['主食','ラーメン（とんこつ）',600],
+  ['主食','つけ麺',700],['主食','冷やし中華',550],['主食','そうめん（2束）',380],['主食','パスタ ナポリタン',650],
+  ['主食','パスタ カルボナーラ',800],['主食','パスタ ペペロンチーノ',550],['主食','パスタ たらこ',550],
+  ['主食','オムライス',750],['主食','ピラフ',550],['主食','お茶漬け',250],['主食','雑炊',300],
+  ['主食','トースト（バター）',230],['主食','ピザトースト',330],['主食','お好み焼き',600],['主食','たこ焼き 6個',300],
+  ['おかず','卵焼き 2切れ',110],['おかず','スクランブルエッグ',180],['おかず','ハムエッグ',200],['おかず','ウインナー 3本',190],
+  ['おかず','焼きさば 1切れ',250],['おかず','さんまの塩焼き',300],['おかず','ぶりの照り焼き',290],['おかず','刺身（まぐろ）',120],
+  ['おかず','とんかつ',450],['おかず','ヒレカツ',350],['おかず','コロッケ 1個',170],['おかず','メンチカツ 1個',270],
+  ['おかず','えびフライ 2本',200],['おかず','天ぷら盛り合わせ',450],['おかず','焼き鳥 2本（たれ）',160],['おかず','鶏むね肉ソテー',200],
+  ['おかず','チキン南蛮',600],['おかず','麻婆豆腐',350],['おかず','酢豚',450],['おかず','回鍋肉',400],
+  ['おかず','青椒肉絲',350],['おかず','えびチリ',300],['おかず','八宝菜',300],['おかず','野菜炒め',250],
+  ['おかず','ステーキ（150g）',450],['おかず','すき焼き',600],['おかず','豚汁',150],['おかず','けんちん汁',100],
+  ['おかず','クリームシチュー',380],['おかず','ビーフシチュー',450],['おかず','グラタン',500],['おかず','茶碗蒸し',80],
+  ['おかず','ほうれん草のおひたし',25],['おかず','きんぴらごぼう',100],['おかず','ひじきの煮物',80],['おかず','切り干し大根の煮物',90],
+  ['おかず','ポテトサラダ',180],['おかず','マカロニサラダ',200],['おかず','コールスロー',120],['おかず','漬物',20],
+  ['おかず','キムチ',20],['おかず','枝豆',100],['おかず','もずく酢',20],['おかず','かぼちゃの煮物',120],
+  ['外食','カツ丼',900],['外食','天丼',800],['外食','海鮮丼',600],['外食','うな丼',750],['外食','中華丼',700],
+  ['外食','天津飯',700],['外食','ビビンバ',600],['外食','ロコモコ',800],['外食','ハヤシライス',700],
+  ['外食','カツカレー',1000],['外食','生姜焼き定食',800],['外食','とんかつ定食',950],['外食','刺身定食',600],
+  ['外食','さばみそ定食',750],['外食','ハンバーグ定食',900],['外食','チーズバーガー',310],['外食','ビッグなハンバーガー',520],
+  ['外食','てりやきバーガー',480],['外食','フライドチキン 1ピース',240],['外食','ナゲット 5個',270],['外食','ピザ（M）1/4枚',450],
+  ['外食','回転寿司 1皿（2貫）',100],['外食','ちらし寿司',550],['外食','いなり寿司 2個',220],['外食','焼肉（カルビ100g）',380],
+  ['外食','焼肉（ロース100g）',300],['外食','焼肉（タン100g）',270],['外食','もつ鍋',500],['外食','しゃぶしゃぶ',500],
+  ['外食','ちゃんぽん',700],['外食','皿うどん',750],['外食','担々麺',700],['外食','タンメン',550],
+  ['外食','ドリア',650],['外食','フィッシュバーガー',330],
+  ['コンビニ','おにぎり 鮭',180],['コンビニ','おにぎり ツナマヨ',230],['コンビニ','おにぎり 梅',170],
+  ['コンビニ','のり弁当',700],['コンビニ','から揚げ弁当',800],['コンビニ','ハンバーグ弁当',750],
+  ['コンビニ','焼き鳥 1本',80],['コンビニ','から揚げ棒',200],['コンビニ','フランクフルト',250],['コンビニ','おでん（大根・卵・こんにゃく）',120],
+  ['コンビニ','ゆで卵（味付）',70],['コンビニ','サラダ（ドレッシング別）',40],['コンビニ','カップスープ',60],['コンビニ','プロテインバー',200],
+  ['コンビニ','ざるそば（コンビニ）',350],['コンビニ','冷凍パスタ',550],['コンビニ','カップ焼きそば',550],
+  ['間食','みかん 1個',35],['間食','いちご 5粒',20],['間食','ぶどう 10粒',60],['間食','キウイ 1個',45],
+  ['間食','ナッツ ひとつかみ（25g）',150],['間食','クッキー 3枚',150],['間食','ドーナツ 1個',300],['間食','シュークリーム 1個',230],
+  ['間食','チーズケーキ 1個',320],['間食','プリン 1個',150],['間食','どら焼き 1個',280],['間食','まんじゅう 1個',150],
+  ['間食','団子 1本',120],['間食','カステラ 1切れ',160],['間食','グミ 1袋',150],['間食','ポップコーン（50g）',240],
+  ['間食','ソフトクリーム',150],['間食','チーズ 1個',60],['間食','あんこ（大さじ1）',45],['間食','バターロール 1個',95],
+  ['飲み物','豆乳（200ml）',110],['飲み物','カフェラテ（M）',150],['飲み物','カフェオレ（200ml）',90],['飲み物','ココア（200ml）',180],
+  ['飲み物','スポーツドリンク（500ml）',110],['飲み物','野菜ジュース（200ml）',70],['飲み物','プロテイン 1杯（水割り）',110],
+  ['飲み物','ハイボール（350ml）',150],['飲み物','チューハイ（350ml）',180],['飲み物','焼酎 水割り1杯',100],
+  ['飲み物','ブラックコーヒー',5],['飲み物','お茶（無糖）',0],['飲み物','タピオカミルクティー',350],
 ].map(([cat,name,kcal]) => ({cat,name,kcal}));
+// さがすときは、ひらがな・カタカナ・空白・大文字小文字の違いを無視する
+const normQ = t => String(t).toLowerCase().replace(/[\s　（）()・]/g,'').replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const ALIAS = {'から揚げ':['唐揚げ','からあげ'],'ご飯':['ごはん','白米','ライス','米'],'ぎょうざ':['餃子'],'みそ':['味噌'],'しょうが':['生姜'],'すし':['寿司','鮨'],'寿司':['すし'],'うどん':['饂飩'],'そば':['蕎麦'],'とんかつ':['豚カツ'],'カレー':['かれー'],'ハンバーガー':['バーガー','マック'],'ビール':['生ビール'],'卵':['たまご','玉子'],'鶏':['とり','チキン'],'豚':['ぶた','ポーク'],'牛':['ぎゅう','ビーフ']};
+function foodKey(name){
+  let k = normQ(name);
+  Object.entries(ALIAS).forEach(([a, list]) => { if (name.includes(a)) k += ' ' + list.map(normQ).join(' '); });
+  return k;
+}
+function searchFoods(q, list){
+  const words = String(q).trim().split(/[\s　]+/).map(normQ).filter(Boolean);
+  if (!words.length) return [];
+  return list.filter(f => { const k = foodKey(f.name); return words.every(w => k.includes(w)); });
+}
 
 // ---------------- ごほうびスタンプ ----------------
 const STAMPS = [
@@ -639,7 +735,21 @@ try { S = JSON.parse(localStorage.getItem(KEY)) || null; } catch(e) { S = null; 
 if (!S) S = structuredClone(DEFAULT);
 if (!S.alarm) S.alarm = {url:'',pass:''};
 if (!S.gym) S.gym = {plan:{}, logs:[], draft:null};
-const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const save = () => { localStorage.setItem(KEY, JSON.stringify(S)); saveDraft(); };
+// 入力中の文字（まだ確定していないもの）を控えておき、開き直しても戻す
+const DRAFT_KEY = 'mainichi-draft';
+const DRAFT_IDS = ['w-input','routine-in','alarm-url','alarm-pass','motto-in','my-name','my-kcal','gym-add-in','todo-in','todo-time','free-name','free-kcal','plan-name','plan-sets','plan-reps','plan-w'];
+let draftReady = false; // 起動して書きかけを戻し終わるまでは控えを上書きしない
+function saveDraft(){
+  if (!draftReady) return;
+  const o = {};
+  DRAFT_IDS.forEach(id => { const el = document.getElementById(id); if (el) o[id] = el.value; });
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(o)); } catch(e) {}
+}
+function restoreDraft(ids){
+  let o = {}; try { o = JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}'); } catch(e) {}
+  (ids || DRAFT_IDS).forEach(id => { const el = document.getElementById(id); if (el && typeof o[id] === 'string') el.value = o[id]; });
+}
 function day(k = todayKey()){
   if (!S.days[k]) S.days[k] = {done:{},extras:[],weight:null,foods:[],achieved:false};
   return S.days[k];
@@ -656,8 +766,7 @@ function lvInfo(xp){
 // ---------------- 今日のやること ----------------
 function todayItems(){
   const d = day();
-  const items = S.routines.map(r => ({id:r.id,title:r.title,daily:true,time:r.time||'',done:!!d.done[r.id]}))
-    .sort((a,b) => (a.time||'99') < (b.time||'99') ? -1 : (a.time||'99') > (b.time||'99') ? 1 : 0);
+  const items = S.routines.map(r => ({id:r.id,title:r.title,daily:true,time:r.time||'',done:!!d.done[r.id]}));
   d.extras.forEach(e => items.push({id:e.id,title:e.title,daily:false,done:!!e.done}));
   return items;
 }
@@ -906,7 +1015,7 @@ function renderFoods(){
   const my = S.myMenus.map(m => ({cat:'マイメニュー', name:m.name, kcal:m.kcal, my:m.id}));
   const all = [...my, ...FOODS];
   let list;
-  if (q) list = all.filter(f => f.name.includes(q));
+  if (q) list = searchFoods(q, all);
   else if (foodCat === 'お気に入り') list = all.filter(f => S.favs.includes(f.name));
   else if (foodCat === 'マイメニュー') list = my;
   else list = FOODS.filter(f => f.cat === foodCat);
@@ -937,9 +1046,10 @@ function renderSet(){
     return n ? `<div class="stamp r${s.r}" title="${s.n}">${s.c}${n>1?`<span class="cnt">×${n}</span>`:''}</div>` : `<div class="stamp none">？</div>`;
   }).join('');
   const li = (arr, key, label) => arr.map((x,i) => `<div class="item"><span>${esc(label(x))}</span><button data-rm="${key}" data-i="${i}" aria-label="消す">×</button></div>`).join('') || '<div class="muted" style="padding:var(--s1) 0">まだありません</div>';
-  $('#routine-list').innerHTML = S.routines.map((r,i) => `<div class="item"><span>${esc(r.title)}</span><input type="time" class="time" data-rtime="${i}" value="${r.time||''}" aria-label="アラームの時刻"><button data-rm="routine" data-i="${i}" aria-label="消す">×</button></div>`).join('') || '<div class="muted" style="padding:var(--s1) 0">まだありません</div>';
+  $('#routine-list').innerHTML = S.routines.map((r,i) => `<div class="item"><span>${esc(r.title)}</span><input type="time" class="time" data-rtime="${i}" value="${r.time||''}" aria-label="アラームの時刻"><button class="mv" data-mv="-1" data-i="${i}" ${i===0?'disabled':''} aria-label="上へ">↑</button><button class="mv" data-mv="1" data-i="${i}" ${i===S.routines.length-1?'disabled':''} aria-label="下へ">↓</button><button data-rm="routine" data-i="${i}" aria-label="消す">×</button></div>`).join('') || '<div class="muted" style="padding:var(--s1) 0">まだありません</div>';
   $('#alarm-url').value = S.alarm.url || '';
   $('#alarm-pass').value = S.alarm.pass || '';
+  restoreDraft(['alarm-url','alarm-pass']);
   $('#alarm-state').textContent = S.alarm.url && S.alarm.pass ? `${S.routines.filter(r=>r.time).length} 件に時刻あり` : '未設定';
   $('#motto-list').innerHTML = li(S.mottos, 'motto', m=>m);
   $('#my-list').innerHTML = li(S.myMenus, 'my', m=>`${m.name}　${m.kcal} kcal`);
@@ -1062,12 +1172,13 @@ $('#todo-list').addEventListener('click', e => {
 });
 $('#motto-next').addEventListener('click', () => { S.mottoIdx++; save(); renderToday(); });
 $('#todo-daily').addEventListener('change', e => $('#todo-time-row').classList.toggle('hidden', !e.target.checked));
-$('#fab-todo').addEventListener('click', () => { $('#todo-in').value=''; $('#todo-daily').checked=false; $('#todo-time').value=''; $('#todo-time-row').classList.add('hidden'); openSheet('#sheet-todo'); setTimeout(()=>$('#todo-in').focus(),300); });
+$('#fab-todo').addEventListener('click', () => { $('#todo-time-row').classList.toggle('hidden', !$('#todo-daily').checked); openSheet('#sheet-todo'); setTimeout(()=>$('#todo-in').focus(),300); });
 $('#todo-save').addEventListener('click', () => {
   const t = $('#todo-in').value.trim(); if (!t) return;
   if ($('#todo-daily').checked) { const tm = $('#todo-time').value; S.routines.push({id:uid(), title:t, time:tm}); if (tm) setTimeout(syncAlarms, 0); }
   else day().extras.push({id:uid(), title:t, done:false});
   day().achieved = false;
+  $('#todo-in').value=''; $('#todo-time').value=''; $('#todo-daily').checked=false;
   save(); closeSheets(); renderToday(); toast('足しました');
 });
 $('#todo-in').addEventListener('keydown', e => { if (e.key==='Enter' && !e.isComposing) $('#todo-save').click(); });
@@ -1089,10 +1200,25 @@ $('#w-save').addEventListener('click', () => {
 $('#w-input').addEventListener('keydown', e => { if (e.key==='Enter') $('#w-save').click(); });
 
 $('#body-dummy')?.remove();
-const openFood = () => { foodCat = S.favs.length ? 'お気に入り' : (S.myMenus.length ? 'マイメニュー' : '主食'); $('#food-q').value=''; $('#free-name').value=''; $('#free-kcal').value=''; $('#free-my').checked=false; renderFoods(); openSheet('#sheet-food'); };
+const openFood = () => { foodCat = S.favs.length ? 'お気に入り' : (S.myMenus.length ? 'マイメニュー' : '主食'); $('#food-q').value=''; renderFoods(); openSheet('#sheet-food'); };
 $('#meal-add').addEventListener('click', openFood);
 $('#fab-meal').addEventListener('click', openFood);
 $('#food-q').addEventListener('input', renderFoods);
+function renderFreeHits(){
+  const q = $('#free-name').value.trim();
+  if (!q) { $('#free-hits').innerHTML = ''; return; }
+  const my = S.myMenus.map(m => ({name:m.name, kcal:m.kcal}));
+  const hits = searchFoods(q, [...my, ...FOODS]).slice(0, 6);
+  $('#free-hits').innerHTML = hits.length
+    ? hits.map(f => `<button data-hit="${esc(f.name)}" data-kcal="${f.kcal}">${esc(f.name)}<span>${f.kcal} kcal</span></button>`).join('')
+    : '<div class="muted">一覧に近いものがありません。カロリーを入れて記録してください。</div>';
+}
+$('#free-name').addEventListener('input', renderFreeHits);
+$('#free-hits').addEventListener('click', e => {
+  const b = e.target.closest('[data-hit]'); if (!b) return;
+  $('#free-name').value = b.dataset.hit; $('#free-kcal').value = b.dataset.kcal;
+  $('#free-hits').innerHTML = ''; saveDraft();
+});
 $('#food-cats').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (!b) return; foodCat = b.dataset.cat; $('#food-q').value=''; renderFoods(); });
 $('#food-list').addEventListener('click', e => {
   const a = e.target.closest('[data-add]');
@@ -1104,19 +1230,27 @@ $('#free-save').addEventListener('click', () => {
   const n = $('#free-name').value.trim(), k = parseInt($('#free-kcal').value, 10);
   if (!n || !(k>=0)) { toast('料理名とカロリーを入れてください'); return; }
   if ($('#free-my').checked && !S.myMenus.some(m=>m.name===n)) S.myMenus.push({id:uid(), name:n, kcal:k});
+  $('#free-name').value=''; $('#free-kcal').value=''; $('#free-my').checked=false; $('#free-hits').innerHTML='';
   addMeal(n, k); closeSheets();
 });
 $('#meal-list').addEventListener('click', e => {
   const b = e.target.closest('[data-meal]'); if (!b) return;
   const d = day(); d.foods = d.foods.filter(f=>f.id!==b.dataset.meal); save(); renderBody();
 });
-$$('.seg').forEach(seg => seg.addEventListener('click', e => {
+$$('.seg[data-chart]').forEach(seg => seg.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   seg.querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b));
   chartDays[seg.dataset.chart] = +b.dataset.d; seg.dataset.chart==='w' ? drawWeight() : drawKcal();
 }));
 
 // 設定
+document.addEventListener('click', e => {
+  const m = e.target.closest('[data-mv]'); if (!m) return;
+  const i = +m.dataset.i, j = i + (+m.dataset.mv);
+  if (j < 0 || j >= S.routines.length) return;
+  [S.routines[i], S.routines[j]] = [S.routines[j], S.routines[i]];
+  save(); renderSet(); renderToday();
+});
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-rm]'); if (!b) return;
   const i = +b.dataset.i, key = b.dataset.rm;
@@ -1129,10 +1263,13 @@ const addOn = (btn, inp, fn) => { $(btn).addEventListener('click', fn); $(inp).a
 addOn('#routine-add', '#routine-in', () => { const t = $('#routine-in').value.trim(); if (!t) return; S.routines.push({id:uid(), title:t}); day().achieved=false; $('#routine-in').value=''; save(); renderSet(); });
 addOn('#motto-add', '#motto-in', () => { const t = $('#motto-in').value.trim(); if (!t) return; S.mottos.push(t); $('#motto-in').value=''; save(); renderSet(); });
 addOn('#my-add', '#my-kcal', () => { const n = $('#my-name').value.trim(), k = parseInt($('#my-kcal').value,10); if (!n || !(k>=0)) { toast('名前とカロリーを入れてください'); return; } S.myMenus.push({id:uid(), name:n, kcal:k}); $('#my-name').value=''; $('#my-kcal').value=''; save(); renderSet(); });
+$('#set-kcal').addEventListener('input', e => { const v = parseInt(e.target.value,10); if (v>0) { S.settings.targetKcal = v; save(); } });
+$('#set-weight').addEventListener('input', e => { const v = parseFloat(e.target.value); if (v>0) { S.settings.targetWeight = Math.round(v*10)/10; save(); } });
+$('#set-yen').addEventListener('input', e => { const v = parseInt(e.target.value,10); if (v>=0) { S.settings.yenPerKcal = v; save(); } });
 $('#set-kcal').addEventListener('change', e => { const v = parseInt(e.target.value,10); S.settings.targetKcal = v>0 ? v : null; save(); toast('保存しました'); });
 $('#set-age').addEventListener('input', e => { const v = parseInt(e.target.value,10); S.settings.age = v>0 && v<120 ? v : null; save(); renderPlanCalc(); });
 $('#set-loss').addEventListener('input', e => { const v = parseFloat(e.target.value); S.settings.lossPerMonth = v>0 ? v : null; save(); renderPlanCalc(); });
-$('#set-yen').addEventListener('change', e => { const v = parseInt(e.target.value,10); S.settings.yenPerKcal = v>=0 ? v : 10000; save(); toast('保存しました'); });
+$('#set-yen').addEventListener('change', e => { const v = parseInt(e.target.value,10); S.settings.yenPerKcal = v>=0 ? v : 1000; save(); toast('保存しました'); });
 $('#plan-calc').addEventListener('click', e => {
   if (!e.target.closest('#use-suggest')) return;
   const s = energy().suggest; S.settings.targetKcal = s; save(); renderSet(); toast(`1日の目標を ${s.toLocaleString()} kcal にしました`);
@@ -1217,7 +1354,8 @@ function renderPlanCalc(){
 }
 
 // ---------------- カロリー貯金 ----------------
-const yenRate = () => S.settings.yenPerKcal ?? 10000;
+if (S.settings.yenPerKcal === 10000) S.settings.yenPerKcal = 1000; // 1kcal=1万円 から 千円 に変更（2026-12-01）
+const yenRate = () => S.settings.yenPerKcal ?? 1000;
 const fmtYen = v => { const s = v < 0 ? '−' : v > 0 ? '+' : ''; const a = Math.abs(v);
   if (a >= 1e8) return s + (a/1e8).toFixed(a % 1e8 ? 2 : 0) + '億円';
   if (a >= 1e4) return s + Math.round(a/1e4).toLocaleString() + '万円';
@@ -1317,18 +1455,101 @@ function renderGym(){
     </div>`;
   }).join('<div style="height:var(--s2)"></div>') : `<div class="empty">${WD[gymDay]}曜のメニューはまだありません。「メニューを編集」で決めておくと、毎週ここに並びます。</div>`;
   $('#gym-memo').value = d.memo || '';
-  // 履歴
-  const logs = G.logs.slice().reverse();
+  renderCal();
+  renderEx();
+}
+// 履歴カレンダー：やった日を押すと、その日の内容が下に開く
+let calMonth = null, calSel = null;
+function renderCal(){
+  const logs = G.logs;
   $('#gym-count').textContent = logs.length ? `${logs.length} 回` : '';
-  $('#gym-logs').innerHTML = logs.length ? logs.slice(0, logShow).map(l => {
+  const now = new Date(), thisM = new Date(now.getFullYear(), now.getMonth(), 1);
+  if (!calMonth) calMonth = thisM;
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  const firstLog = logs.length ? new Date(logs.map(l=>l.date).sort()[0]+'T00:00:00') : thisM;
+  $('#cal-title').textContent = `${y}年 ${m+1}月`;
+  $('#cal-prev').disabled = calMonth <= new Date(firstLog.getFullYear(), firstLog.getMonth(), 1);
+  $('#cal-next').disabled = calMonth >= thisM;
+  const days = new Set(logs.map(l => l.date));
+  const pre = (new Date(y, m, 1).getDay() + 6) % 7, last = new Date(y, m+1, 0).getDate();
+  const inMonth = [...days].filter(k => k.startsWith(`${y}-${String(m+1).padStart(2,'0')}`)).sort();
+  if (!calSel || !inMonth.includes(calSel)) calSel = inMonth[inMonth.length-1] || null;
+  let h = '<span></span>'.repeat(pre);
+  for (let d = 1; d <= last; d++){
+    const k = ymd(new Date(y, m, d)), t = k === todayKey() ? ' today' : '';
+    h += days.has(k) ? `<button class="${k===calSel?'on':''}${t}" data-cal="${k}">${d}</button>` : `<span class="${t}">${d}</span>`;
+  }
+  $('#cal-grid').innerHTML = h;
+  const sel = logs.filter(l => l.date === calSel);
+  $('#gym-logs').innerHTML = !logs.length ? '<div class="empty">確定した記録がここに残ります</div>'
+    : !sel.length ? '<div class="empty">この月はまだ記録がありません</div>'
+    : sel.map(l => {
     const vol = l.items.reduce((a,it) => a + it.sets.reduce((b,s) => b + (s.w||0)*s.r, 0), 0);
     return `<div class="card log">
       <div class="h"><b>${mdw(l.date)}</b><span class="muted">${vol ? `総重量 ${vol.toLocaleString()} kg` : ''}</span><button data-logdel="${l.id}" aria-label="この記録を消す">×</button></div>
       ${l.items.map(it => `<div class="l"><b>${esc(it.name)}</b><span>${fmtSets(it.sets)}</span></div>`).join('')}
       ${l.memo ? `<div class="m">${esc(l.memo)}</div>` : ''}
     </div>`;
-  }).join('') : '<div class="empty">確定した記録がここに残ります</div>';
-  $('#gym-more').classList.toggle('hidden', logs.length <= logShow);
+  }).join('<div style="height:var(--s1)"></div>');
+}
+// 種目ごとの推移
+let exName = null, exMetric = 'max';
+const EX_M = {max:{t:'最高重量', u:'kg'}, reps:{t:'合計回数', u:'回'}, vol:{t:'総重量', u:'kg'}};
+function exSeries(name){
+  const out = [];
+  G.logs.slice().sort((a,b) => a.date < b.date ? -1 : 1).forEach(l => l.items.filter(it => it.name === name).forEach(it => {
+    const max = Math.max(...it.sets.map(s => s.w || 0));
+    out.push({date:l.date, sets:it.sets, max,
+      reps: it.sets.reduce((a,s) => a + (+s.r || 0), 0),
+      vol: it.sets.reduce((a,s) => a + (s.w || 0) * (+s.r || 0), 0)});
+  }));
+  return out;
+}
+function lastLogName(){ const l = G.logs[G.logs.length-1]; return l && l.items[0] ? l.items[0].name : null; }
+function renderEx(){
+  const names = [...new Set(G.logs.flatMap(l => l.items.map(it => it.name)))];
+  const sel = $('#ex-sel');
+  if (!names.length){ sel.innerHTML = '<option>まだ記録がありません</option>'; sel.disabled = true; $('#chart-ex').innerHTML = `<text x="${CW/2}" y="${CH/2}" text-anchor="middle" style="font-size:12px">確定すると、種目ごとの線がここに出ます</text>`; $('#ex-table').innerHTML = ''; return; }
+  sel.disabled = false;
+  if (!names.includes(exName)) exName = names.includes(lastLogName()) ? lastLogName() : names[0];
+  sel.innerHTML = names.map(n => `<option ${n===exName?'selected':''}>${esc(n)}</option>`).join('');
+  const ser = exSeries(exName);
+  // 自重だけの種目は「最高重量」がないので回数を見せる
+  const metric = (exMetric === 'max' && ser.every(p => !p.max)) ? 'reps' : exMetric;
+  $$('#ex-seg button').forEach(b => b.classList.toggle('on', b.dataset.m === metric));
+  drawEx(ser, metric);
+  const bestMax = Math.max(...ser.map(p => p.max));
+  const diff = ser[ser.length-1][metric] - ser[0][metric];
+  $('#ex-table').innerHTML = `
+    <div class="ex-best">
+      <div><small>いちばん重い</small><b>${bestMax ? bestMax + ' kg' : '自重'}</b></div>
+      <div><small>最初から（${EX_M[metric].t}）</small><b>${ser.length > 1 ? (diff >= 0 ? '+' : '') + diff.toLocaleString() + ' ' + EX_M[metric].u : '—'}</b></div>
+    </div>
+    <div class="ex-row h" style="margin-top:var(--s2)"><span>日付</span><span>内容</span><span>${EX_M[metric].t}</span></div>
+    ${ser.slice().reverse().map(p => `<div class="ex-row"><b>${mdw(p.date)}</b><span>${fmtSets(p.sets)}</span><em>${p[metric].toLocaleString()} ${EX_M[metric].u}</em></div>`).join('')}`;
+}
+function drawEx(ser, metric){
+  const svg = $('#chart-ex');
+  const pts = ser.map((p,i) => ({i, v:p[metric], d:p.date}));
+  const n = pts.length;
+  const x = i => n === 1 ? (CW+PL-PR)/2 : PL + 8 + (CW-PL-PR-16)*i/(n-1);
+  let lo = Math.min(...pts.map(p=>p.v)), hi = Math.max(...pts.map(p=>p.v));
+  // 目盛りはきりのいい数字（1・2・5・10…の刻み）にそろえる
+  const raw = Math.max(4, (hi - lo) * 1.3) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const st = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= raw);
+  lo = Math.max(0, Math.floor(lo / st) * st - (lo % st === 0 ? st : 0)); hi = lo + st * 4;
+  while (hi < Math.max(...pts.map(p=>p.v)) + st * 0.3) { hi += st; }
+  const y = v => PT + (CH-PT-PB)*(1-(v-lo)/(hi-lo));
+  let g = '';
+  for (let v = lo; v <= hi + 1e-9; v += st){ g += `<line x1="${PL}" x2="${CW-PR}" y1="${y(v)}" y2="${y(v)}" stroke="#1F2A37" stroke-opacity=".08"/><text x="${PL-8}" y="${y(v)+3}" text-anchor="end">${(+v.toFixed(1)).toLocaleString()}</text>`; }
+  const step = Math.max(1, Math.ceil(n / 5));
+  pts.forEach((p,j) => { if (j % step === 0 || j === n-1) { const d = new Date(p.d+'T00:00:00'); g += `<text x="${x(p.i)}" y="${CH-6}" text-anchor="${n>1&&j===n-1?'end':'middle'}">${d.getMonth()+1}/${d.getDate()}</text>`; } });
+  const line = pts.map((p,j)=>`${j?'L':'M'}${x(p.i)},${y(p.v)}`).join(' ');
+  if (n > 1) g += `<path d="${line} L${x(n-1)},${CH-PB} L${x(0)},${CH-PB}Z" fill="#1F2A37" fill-opacity=".06"/><path d="${line}" fill="none" stroke="#1F2A37" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  pts.forEach((p,j) => g += `<circle cx="${x(p.i)}" cy="${y(p.v)}" r="${j===n-1?5:3.5}" fill="${j===n-1?'#1F2A37':'#fff'}" stroke="#1F2A37" stroke-width="2"/>`);
+  const lp = pts[n-1];
+  g += `<text x="${Math.min(Math.max(x(lp.i), PL+16), CW-PR-16)}" y="${y(lp.v)-10}" text-anchor="middle" style="fill:#1F2A37;font-size:11px;font-weight:800">${lp.v.toLocaleString()}</text>`;
+  svg.innerHTML = g;
 }
 
 function renderPlan(){
@@ -1368,7 +1589,11 @@ $('#tab-gym').addEventListener('input', e => {
   save();
 });
 addOn('#gym-add', '#gym-add-in', () => { const n = $('#gym-add-in').value.trim(); if (!n) return; draft().items.push(newItem(n, null)); $('#gym-add-in').value=''; save(); renderGym(); });
-$('#gym-more').addEventListener('click', () => { logShow += 10; renderGym(); });
+$('#cal-prev').addEventListener('click', () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth()-1, 1); calSel = null; renderCal(); });
+$('#cal-next').addEventListener('click', () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth()+1, 1); calSel = null; renderCal(); });
+$('#cal-grid').addEventListener('click', e => { const b = e.target.closest('[data-cal]'); if (!b) return; calSel = b.dataset.cal; renderCal(); });
+$('#ex-sel').addEventListener('change', e => { exName = e.target.value; renderEx(); });
+$('#ex-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; exMetric = b.dataset.m; renderEx(); });
 $('#gym-commit').addEventListener('click', () => {
   const d = draft();
   const items = d.items.map(it => ({name:it.name, sets:it.sets.filter(s => String(s.r).trim() !== '' && +s.r > 0).map(s => ({w: String(s.w).trim()==='' ? null : +s.w, r: +s.r}))})).filter(it => it.sets.length);
@@ -1394,7 +1619,7 @@ $('#gym-commit').addEventListener('click', () => {
     medal: best.length ? '超' : '鍛',
   });
 });
-$('#plan-open').addEventListener('click', () => { planDay = gymDay; renderPlan(); $('#plan-name').value=''; openSheet('#sheet-plan'); });
+$('#plan-open').addEventListener('click', () => { planDay = gymDay; renderPlan(); openSheet('#sheet-plan'); });
 $('#plan-days').addEventListener('click', e => { const b = e.target.closest('[data-pday]'); if (!b) return; planDay = +b.dataset.pday; renderPlan(); });
 $('#plan-list').addEventListener('click', e => { const b = e.target.closest('[data-pdel]'); if (!b) return; const list = G.plan[planDay]; const p = list[+b.dataset.pdel]; if (!confirm(`${WD[planDay]}曜のメニューから「${p.name}」を消しますか？`)) return; list.splice(+b.dataset.pdel, 1); planChanged(); });
 $('#plan-add').addEventListener('click', () => {
@@ -1417,6 +1642,10 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && to
 
 save();
 renderToday();
+restoreDraft(); draftReady = true;
+document.addEventListener('input', e => { if (DRAFT_IDS.includes(e.target.id)) saveDraft(); });
+$('#todo-time-row').classList.toggle('hidden', !$('#todo-time').value);
+if ($('#todo-time').value) $('#todo-daily').checked = true;
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 })();
 </script>
