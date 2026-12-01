@@ -171,6 +171,10 @@ input,select,textarea{font:inherit;color:var(--ink)}
 .list-edit .item{display:flex;align-items:center;gap:var(--s1);padding:var(--s1) 0;border-bottom:1px solid var(--ink-6)}
 .list-edit .item span{flex:1;font-weight:700;font-size:15px}
 .list-edit .item button{width:32px;height:32px;color:var(--ink-30);font-size:20px}
+.time{width:104px;height:40px;border-radius:12px;border:1px solid var(--ink-30);padding:0 var(--s1);background:var(--ground);font-weight:700;flex:none}
+.stack{display:flex;flex-direction:column;gap:var(--s1);margin-top:var(--s2)}
+.stack input{height:48px;border-radius:12px;border:1px solid var(--ink-30);padding:0 var(--s2);background:var(--ground)}
+.stack label{font-size:14px;font-weight:700}
 .inline{display:flex;gap:var(--s1);margin-top:var(--s2)}
 .inline input{flex:1;min-width:0;height:48px;border-radius:12px;border:1px solid var(--ink-30);padding:0 var(--s2);background:var(--ground)}
 .inline input.num{flex:none;width:96px}
@@ -299,7 +303,22 @@ input,select,textarea{font:inherit;color:var(--ink)}
   <div class="card list-edit">
     <div id="routine-list"></div>
     <div class="inline"><input id="routine-in" placeholder="例 ストレッチ10分"><button class="ghost" id="routine-add">足す</button></div>
-    <p class="note">ここに入れたものは毎朝、今日やることに自動で並びます。</p>
+    <p class="note">ここに入れたものは毎朝、今日やることに自動で並びます。時刻を入れると、その時刻にアラームが鳴ります（下のアラーム設定が必要）。</p>
+  </div>
+
+  <div class="sec"><h2>アラーム（Pushover）</h2><span class="meta" id="alarm-state"></span></div>
+  <div class="card">
+    <div class="stack" style="margin-top:0">
+      <label for="alarm-url">Google側のアドレス</label>
+      <input id="alarm-url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+      <label for="alarm-pass">合い言葉</label>
+      <input id="alarm-pass" type="password" placeholder="Google側に入れたものと同じ" autocomplete="off">
+    </div>
+    <div style="display:flex;gap:var(--s1);margin-top:var(--s2)">
+      <button class="ghost" id="alarm-save" style="flex:1">保存して送る</button>
+      <button class="ghost" id="alarm-test" style="flex:1">テスト通知</button>
+    </div>
+    <p class="note">アドレスと合い言葉はこのスマホの中だけに保存されます。「済」にすると、鳴っているアラームも止まります。</p>
   </div>
 
   <div class="sec"><h2>心に刻むことば</h2></div>
@@ -347,6 +366,7 @@ input,select,textarea{font:inherit;color:var(--ink)}
   <h3>やることを足す<button data-close>閉じる</button></h3>
   <div class="inline" style="margin-top:0"><input id="todo-in" placeholder="例 部屋を5分片づける"></div>
   <label style="display:flex;align-items:center;gap:var(--s1);margin-top:var(--s2);font-weight:700;font-size:14px"><input type="checkbox" id="todo-daily" style="width:24px;height:24px"> 毎日やることにする</label>
+  <label id="todo-time-row" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:var(--s1);margin-top:var(--s2);font-weight:700;font-size:14px">アラームの時刻（なしでも可）<input type="time" id="todo-time" class="time"></label>
   <button class="cta block" id="todo-save" style="margin-top:var(--s3)">足す</button>
 </div></div>
 
@@ -446,11 +466,12 @@ const DEFAULT = {
   settings:{targetKcal:1800,targetWeight:null},
   mottos:['小さく始めて、毎日やる。','昨日の自分より、ほんの少し前へ。','やる気は、やり始めてから出てくる。'],
   routines:[{id:uid(),title:'水をコップ1杯飲む'},{id:uid(),title:'体重をはかる'},{id:uid(),title:'10分歩く'}],
-  days:{}, xp:0, stamps:{}, myMenus:[], favs:[], mottoIdx:0, celebrated:{},
+  days:{}, xp:0, stamps:{}, myMenus:[], favs:[], mottoIdx:0, celebrated:{}, alarm:{url:'',pass:''},
 };
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || null; } catch(e) { S = null; }
 if (!S) S = structuredClone(DEFAULT);
+if (!S.alarm) S.alarm = {url:'',pass:''};
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 function day(k = todayKey()){
   if (!S.days[k]) S.days[k] = {done:{},extras:[],weight:null,foods:[],achieved:false};
@@ -468,7 +489,8 @@ function lvInfo(xp){
 // ---------------- 今日のやること ----------------
 function todayItems(){
   const d = day();
-  const items = S.routines.map(r => ({id:r.id,title:r.title,daily:true,done:!!d.done[r.id]}));
+  const items = S.routines.map(r => ({id:r.id,title:r.title,daily:true,time:r.time||'',done:!!d.done[r.id]}))
+    .sort((a,b) => (a.time||'99') < (b.time||'99') ? -1 : (a.time||'99') > (b.time||'99') ? 1 : 0);
   d.extras.forEach(e => items.push({id:e.id,title:e.title,daily:false,done:!!e.done}));
   return items;
 }
@@ -488,7 +510,7 @@ function toggleTodo(id, el){
   const d = day();
   const r = S.routines.find(x => x.id === id);
   let nowDone;
-  if (r) { nowDone = !d.done[id]; if (nowDone) d.done[id] = true; else delete d.done[id]; }
+  if (r) { nowDone = !d.done[id]; if (nowDone) d.done[id] = true; else delete d.done[id]; if (r.time) gas({action: nowDone ? 'done' : 'undone', id}); }
   else { const e = d.extras.find(x => x.id === id); if (!e) return; e.done = !e.done; nowDone = e.done; }
   if (nowDone) {
     combo++;
@@ -595,7 +617,7 @@ function renderToday(){
   $('#todo-list').innerHTML = items.length ? items.map(i => `
     <div class="todo ${i.done?'done':''}" data-id="${i.id}" role="button" tabindex="0">
       <div class="box">${ck}</div>
-      <div class="t">${esc(i.title)}<div class="tag">${i.daily?'毎日':'今日だけ'}</div></div>
+      <div class="t">${esc(i.title)}<div class="tag">${i.daily?'毎日':'今日だけ'}${i.time?`・${i.time} にアラーム`:''}</div></div>
       <div class="xp">+10</div>
       ${i.daily?'':`<button class="del" data-del="${i.id}" aria-label="消す">×</button>`}
     </div>`).join('') : '<div class="empty">やることがまだありません。下のボタンから足してください。</div>';
@@ -733,7 +755,10 @@ function renderSet(){
     return n ? `<div class="stamp r${s.r}" title="${s.n}">${s.c}${n>1?`<span class="cnt">×${n}</span>`:''}</div>` : `<div class="stamp none">？</div>`;
   }).join('');
   const li = (arr, key, label) => arr.map((x,i) => `<div class="item"><span>${esc(label(x))}</span><button data-rm="${key}" data-i="${i}" aria-label="消す">×</button></div>`).join('') || '<div class="muted" style="padding:var(--s1) 0">まだありません</div>';
-  $('#routine-list').innerHTML = li(S.routines, 'routine', r=>r.title);
+  $('#routine-list').innerHTML = S.routines.map((r,i) => `<div class="item"><span>${esc(r.title)}</span><input type="time" class="time" data-rtime="${i}" value="${r.time||''}" aria-label="アラームの時刻"><button data-rm="routine" data-i="${i}" aria-label="消す">×</button></div>`).join('') || '<div class="muted" style="padding:var(--s1) 0">まだありません</div>';
+  $('#alarm-url').value = S.alarm.url || '';
+  $('#alarm-pass').value = S.alarm.pass || '';
+  $('#alarm-state').textContent = S.alarm.url && S.alarm.pass ? `${S.routines.filter(r=>r.time).length} 件に時刻あり` : '未設定';
   $('#motto-list').innerHTML = li(S.mottos, 'motto', m=>m);
   $('#my-list').innerHTML = li(S.myMenus, 'my', m=>`${m.name}　${m.kcal} kcal`);
   $('#set-kcal').value = S.settings.targetKcal ?? '';
@@ -849,10 +874,11 @@ $('#todo-list').addEventListener('click', e => {
   const row = e.target.closest('.todo'); if (row) toggleTodo(row.dataset.id, row);
 });
 $('#motto-next').addEventListener('click', () => { S.mottoIdx++; save(); renderToday(); });
-$('#fab-todo').addEventListener('click', () => { $('#todo-in').value=''; $('#todo-daily').checked=false; openSheet('#sheet-todo'); setTimeout(()=>$('#todo-in').focus(),300); });
+$('#todo-daily').addEventListener('change', e => $('#todo-time-row').classList.toggle('hidden', !e.target.checked));
+$('#fab-todo').addEventListener('click', () => { $('#todo-in').value=''; $('#todo-daily').checked=false; $('#todo-time').value=''; $('#todo-time-row').classList.add('hidden'); openSheet('#sheet-todo'); setTimeout(()=>$('#todo-in').focus(),300); });
 $('#todo-save').addEventListener('click', () => {
   const t = $('#todo-in').value.trim(); if (!t) return;
-  if ($('#todo-daily').checked) S.routines.push({id:uid(), title:t});
+  if ($('#todo-daily').checked) { const tm = $('#todo-time').value; S.routines.push({id:uid(), title:t, time:tm}); if (tm) setTimeout(syncAlarms, 0); }
   else day().extras.push({id:uid(), title:t, done:false});
   day().achieved = false;
   save(); closeSheets(); renderToday(); toast('足しました');
@@ -910,7 +936,7 @@ document.addEventListener('click', e => {
   const arr = key==='routine' ? S.routines : key==='motto' ? S.mottos : S.myMenus;
   const label = key==='routine' ? arr[i].title : key==='motto' ? arr[i] : arr[i].name;
   if (!confirm(`「${label}」を消しますか？`)) return;
-  arr.splice(i,1); save(); renderSet();
+  arr.splice(i,1); save(); renderSet(); if (key==='routine') syncAlarms();
 });
 const addOn = (btn, inp, fn) => { $(btn).addEventListener('click', fn); $(inp).addEventListener('keydown', e => { if (e.key==='Enter' && !e.isComposing) fn(); }); };
 addOn('#routine-add', '#routine-in', () => { const t = $('#routine-in').value.trim(); if (!t) return; S.routines.push({id:uid(), title:t}); day().achieved=false; $('#routine-in').value=''; save(); renderSet(); });
@@ -920,7 +946,7 @@ $('#set-kcal').addEventListener('change', e => { const v = parseInt(e.target.val
 $('#set-weight').addEventListener('change', e => { const v = parseFloat(e.target.value); S.settings.targetWeight = v>0 ? Math.round(v*10)/10 : null; save(); toast('保存しました'); });
 
 $('#export').addEventListener('click', async () => {
-  const blob = new Blob([JSON.stringify(S, null, 1)], {type:'application/json'});
+  const blob = new Blob([JSON.stringify({...S, alarm:{url:S.alarm.url, pass:''}}, null, 1)], {type:'application/json'});
   const name = `mainichi-${todayKey()}.json`;
   const file = new File([blob], name, {type:'application/json'});
   if (navigator.canShare && navigator.canShare({files:[file]})) { try { await navigator.share({files:[file], title:name}); return; } catch(e) { if (e.name==='AbortError') return; } }
@@ -933,9 +959,40 @@ $('#import-file').addEventListener('change', async e => {
     const d = JSON.parse(await f.text());
     if (!d || typeof d.days !== 'object' || !Array.isArray(d.routines)) throw 0;
     if (!confirm('今の記録を、この控えの中身で置きかえます。よろしいですか？')) return;
-    S = Object.assign(structuredClone(DEFAULT), d); save(); renderSet(); renderToday(); toast('読み込みました');
+    const keep = S.alarm; S = Object.assign(structuredClone(DEFAULT), d); S.alarm = {url:(d.alarm&&d.alarm.url)||keep.url, pass:keep.pass}; save(); renderSet(); renderToday(); toast('読み込みました');
   } catch(_) { toast('読み込めませんでした（このアプリの控えファイルを選んでください）'); }
   e.target.value = '';
+});
+
+// ---------------- アラーム（Google側へ送る） ----------------
+async function gas(body){
+  const a = S.alarm || {};
+  if (!a.url || !a.pass) return null;
+  try {
+    const r = await fetch(a.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({...body, pass:a.pass})});
+    return await r.json();
+  } catch(e) { return {ok:false, error:'通信できませんでした'}; }
+}
+async function syncAlarms(){
+  if (!S.alarm.url || !S.alarm.pass) return;
+  const alarms = S.routines.filter(r => r.time).map(r => ({id:r.id, title:r.title, time:r.time}));
+  const r = await gas({action:'sync', alarms});
+  if (r) toast(r.ok ? `アラーム ${r.count} 件を登録しました` : `アラームを送れませんでした（${r.error||''}）`);
+}
+document.addEventListener('change', e => {
+  const t = e.target.closest('[data-rtime]'); if (!t) return;
+  S.routines[+t.dataset.rtime].time = t.value; save(); renderSet(); renderToday(); syncAlarms();
+});
+$('#alarm-save').addEventListener('click', () => {
+  S.alarm = {url:$('#alarm-url').value.trim(), pass:$('#alarm-pass').value};
+  if (S.alarm.url && !/^https:\/\/script\.google\.com\//.test(S.alarm.url)) { toast('Google側のアドレスを入れてください'); return; }
+  save(); renderSet(); syncAlarms();
+});
+$('#alarm-test').addEventListener('click', async () => {
+  S.alarm = {url:$('#alarm-url').value.trim(), pass:$('#alarm-pass').value}; save();
+  if (!S.alarm.url || !S.alarm.pass) { toast('アドレスと合い言葉を入れてください'); return; }
+  const r = await gas({action:'test'});
+  toast(r && r.ok ? 'テスト通知を送りました。スマホを確認してください' : `送れませんでした（${(r&&r.error)||''}）`);
 });
 
 // 日付が変わったら描き直す（開きっぱなし対策）
